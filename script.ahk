@@ -16,26 +16,21 @@ if !FileExist(PunishPath)
     FileAppend, /jail 0 60 Причина`n, %PunishPath%, UTF-8
 }
 FormatTime, CurrentDate,, ddMM
-IniRead, SavedDate, Settings.ini, ANS, CurrentDateT, 0
-IniRead, SavedWeek, Settings.ini, ANS, Week, 0
-
-; Проверка дня
-if (SavedDate == CurrentDate) {
-    IniRead, DayANS, Settings.ini, ANS, DayANS, 0
-} else {
+IniRead, DayANS, Settings.ini, Counter, DayANS, 0
+IniRead, WeekANS, Settings.ini, Counter, WeekANS, 0
+IniRead, ovX, Settings.ini, Counter, ovX, 10
+IniRead, ovY, Settings.ini, Counter, ovY, 10
+IniRead, ShowOverlay, Settings.ini, Counter, ShowOverlay, 1
+if (DayANS = "" or DayANS = "ERROR")
     DayANS := 0
-    IniWrite, %CurrentDate%, Settings.ini, ANS, CurrentDateT
-    IniWrite, 0, Settings.ini, ANS, DayANS
-}
-
-; Проверка недели
-if (SavedWeek == A_YWeek) {
-    IniRead, WeekANS, Settings.ini, ANS, WeekANS, 0
-} else {
+if (WeekANS = "" or WeekANS = "ERROR")
     WeekANS := 0
-    IniWrite, %A_YWeek%, Settings.ini, ANS, Week
-    IniWrite, 0, Settings.ini, ANS, WeekANS
+
+; Чтение горячих клавиш (пример для первых нескольких, остальные подгрузятся так же)
+Loop, 20 {
+    IniRead, KEY%A_Index%, Settings.ini, KeySetup, KEY%A_Index%, Нет
 }
+IniRead, KEY11, Settings.ini, KeySetup, KEY11, Нет
 
 IniRead, SavedRes, Settings.ini, Settings, SelectedRes, 1920x1080
 IniRead, Radio3, Settings.ini, Settings, Male, 1
@@ -118,14 +113,15 @@ Hotkey, %KeyWait%, WaitLabel, On, UseErrorLevel
 Hotkey, %KeyPlay%, PlayLabel, On, UseErrorLevel
 
 ; --- НАСТРОЙКИ ОКНА ---
+Gui, 2: Destroy
 Gui, 2: +LastFound -MaximizeBox +Caption
-Gui, 2: Color, 1e2124, 2f3136 ; Темный фон: 1e2124 (окно), 2f3136 (поля)
-Gui, 2: Font, s10 cFFFFFF, Segoe UI
+Gui, 2: Color, 1e2124, 2f3136 ; Темный фон Discord стиля
+Gui, 2: Font, s9 cFFFFFF, Segoe UI
 
-; --- ШАПКА (Header) ---
+; --- ШАПКА ---
 Gui, 2: Font, s12 Bold cFFFFFF
-Gui, 2: Add, Text, x0 y0 w900 h45 +Center +0x200 Background23272a, REGION HELPER ;
-Gui, 2: Font, s8 Norm c4f545c
+Gui, 2: Add, Text, x0 y0 w900 h45 +Center +0x200 Background23272a, REGION HELPER
+Gui, 2: Font, s9 Norm cWhite 
 Gui, 2: Add, Text, x840 y12 w50 h20 +BackgroundTrans +Right, %Version%
 
 ; --- БОКОВОЕ МЕНЮ (Sidebar) ---
@@ -137,13 +133,15 @@ Gui, 2: Add, Button, x15 y120 w130 h30 gТелепорты, Телепорты
 Gui, 2: Add, Button, x15 y155 w130 h30 gКоманды, Команды
 Gui, 2: Add, Button, x15 y190 w130 h30 gОтветы, Ответы
 Gui, 2: Add, Button, x15 y225 w130 h30 gНаказания, Наказания
-Gui, 2: Add, Button, x15 y260 w130 h30 gShortCommands, Сокращения
+Gui, 2: Add, Button, x15 y260 w130 h30 gСокращения, Сокращения
+
 Gui, 2: Font, s8 Bold c7289da
 Gui, 2: Add, Text, x20 y305 w120 h20, ФАЙЛЫ
 Gui, 2: Font, s9 Norm cFFFFFF
 Gui, 2: Add, Button, x15 y325 w130 h45 gOpenPunishmentFile, Редактировать`nнаказания
+
 Gui, 2: Add, Button, x15 y510 w130 h40 gSaveData, СОХРАНИТЬ
-Gui, 2: Add, Button, x15 y560 w130 h40 gOpenKeySettings, УПРАВЛЕНИЕ БИНДАМИ
+Gui, 2: Add, Button, x15 y560 w130 h40 gOpenKeySettings, УПР. БИНДАМИ
 
 ; --- ЦЕНТРАЛЬНЫЙ БЛОК (ГОРЯЧИЕ КЛАВИШИ) ---
 Gui, 2: Font, s10 Bold c7289da
@@ -151,75 +149,98 @@ Gui, 2: Add, Text, x170 y60 w410 h25, ГОРЯЧИЕ КЛАВИШИ
 Gui, 2: Add, Progress, x170 y82 w410 h1 Background333333 c333333, 100
 Gui, 2: Font, s9 Norm cFFFFFF
 
-; Первый столбец
 y_p := 95
-; Массив: Название | Номер переменной
-list1 := [ ["Удалить транспорт", 2], ["GM", 3], ["ТП к игроку", 4], ["Быстрый репорт", 5], ["Быстрый ответ", 6], ["ТП на метку", 8], ["ТП авто к себе", 9], ["Добавить +1 репорт", 10] ]
-
-for index, item in list1 {
-    vIdx := item[2]
-    Gui, 2: Add, Hotkey, x170 y%y_p% w50 h24 vHot%vIdx%, % KEY%vIdx%
+list1 := [["Удалить транспорт", 2], ["GM", 3], ["ТП к игроку", 4], ["Быстрый репорт", 5], ["Быстрый ответ", 6], ["ТП на метку", 8], ["ТП авто к себе", 9], ["Добавить +1 репорт", 10]]
+for i, item in list1 {
+    vIdx := item[2], vName := "Hot" . vIdx
+    Gui, 2: Add, Hotkey, x170 y%y_p% w50 h24 v%vName%, % KEY%vIdx%
     Gui, 2: Add, Text, x225 y%y_p% w140 h24 +0x200, % item[1]
     y_p += 31
 }
 
-; Второй столбец (Только рабочие)
 y_p := 95
-list2 := [ ["Убить игрока", 19], ["Воскресить игрока", 12], ["ТП к себе", 15], ["Памятка", 14], ["Вкл/Выкл ESP", 18], ["/veh rs520", 20] ]
-
-for index, item in list2 {
-    vIdx := item[2]
-    Gui, 2: Add, Hotkey, x380 y%y_p% w50 h24 vHot%vIdx%, % KEY%vIdx%
+list2 := [["Убить игрока", 19], ["Воскресить игрока", 12], ["ТП к себе", 15], ["Памятка", 14], ["Вкл/Выкл ESP", 18], ["/veh rs520", 20]]
+for i, item in list2 {
+    vIdx := item[2], vName := "Hot" . vIdx
+    Gui, 2: Add, Hotkey, x380 y%y_p% w50 h24 v%vName%, % KEY%vIdx%
     Gui, 2: Add, Text, x435 y%y_p% w140 h24 +0x200, % item[1]
     y_p += 31
 }
 
-; --- ПРАВАЯ ПАНЕЛЬ (Персонализация) ---
+; --- ПРАВАЯ ПАНЕЛЬ ---
 Gui, 2: Font, s10 Bold c7289da
 Gui, 2: Add, Text, x610 y60 w275 h25, ПЕРСОНАЛИЗАЦИЯ
 Gui, 2: Add, Progress, x610 y82 w275 h1 Background333333 c333333, 100
-
 Gui, 2: Font, s9 Norm cFFFFFF
 Gui, 2: Add, Button, x610 y95 w275 h30 gdiscord, Установить Discord
-Gui, 2: Add, Button, x610 y130 w135 h30 gdiscordga, Discord ГА
-Gui, 2: Add, Button, x750 y130 w135 h30 gdiscordzga, Discord зГА
+Gui, 2: Add, Button, x610 y130 w135 h30 gdiscordga, ДС ГА
+Gui, 2: Add, Button, x750 y130 w135 h30 gdiscordzga, ДС зГА
 
-; --- РАЗРЕШЕНИЕ ЭКРАНА ---
 Gui, 2: Font, s9 Bold c7289da
-Gui, 2: Add, Text, x610 y180 w275 h20, РАЗРЕШЕНИЕ ЭКРАНА
+Gui, 2: Add, Text, x610 y175 w275 h20, РАЗРЕШЕНИЕ ЭКРАНА
 Gui, 2: Font, s9 Norm cFFFFFF
-Gui, 2: Add, DropDownList, x610 y205 w275 vScreenRes gUpdateRes, 2560x1440|2554x1411|1920x1080|1920x1080 (5:4)|1680x1050|1600x900|1440x900|1366x768|1366x768 (5:3)|1280x1024|1280x960
+Gui, 2: Add, DropDownList, x610 y195 w275 vScreenRes gUpdateRes, 2560x1440|2554x1411|1920x1080|1920x1080 (5:4)|1680x1050|1600x900|1440x900|1366x768|1366x768 (5:3)|1280x1024|1280x960
 
-; --- ПОЛ ---
 Gui, 2: Font, s10 Bold c7289da
-Gui, 2: Add, Text, x610 y280 w275 h20, ВАШ ПОЛ:
+Gui, 2: Add, Text, x610 y245 w275 h20, ВАШ ПОЛ
 Gui, 2: Font, s9 Norm cFFFFFF
-Gui, 2: Add, Radio, x610 y300 w100 h20 Group vRadio3 Checked%Radio3%, Мужской
-Gui, 2: Add, Radio, x720 y300 w100 h20 vRadio4 Checked%Radio4%, Женский
+Gui, 2: Add, Radio, x615 y270 w110 h20 Group vRadio3 Checked%Radio3%, Мужской
+Gui, 2: Add, Radio, x735 y270 w110 h20 vRadio4 Checked%Radio4%, Женский
 
-; --- СТАТИСТИКА ---
-Gui, 2: Font, s10 Bold c7289da
-Gui, 2: Add, Text, x170 y435 w200 h25, МОЯ СТАТИСТИКА
-Gui, 2: Font, s8 Bold cFF4444
-Gui, 2: Add, Button, x480 y432 w100 h22 gResetStats, ОБНУЛИТЬ
-Gui, 2: Font, s11 Bold cFFFFFF
-Gui, 2: Add, Text, x170 y465 w200 h30 vMyText, День: %DayANS%
-Gui, 2: Add, Text, x320 y465 w200 h30 vMyTotalR, Неделя: %WeekANS%
+; --- НИЖНИЙ БЛОК: СТАТИСТИКА РЕПОРТОВ ---
+Gui, 2: Font, s11 Bold c7289da
+Gui, 2: Add, Text, x170 y375 w410 h25 +Center, 📊 СТАТИСТИКА РЕПОРТОВ
+Gui, 2: Add, Progress, x170 y398 w410 h1 Background333333 c333333, 100 
 
-; --- АВТО-КОМАНДЫ (ВХОД) ---
+; --- 1 РЯД: ЦИФРЫ (Уменьшили высоту h, чтобы не лезли вниз) ---
+Gui, 2: Font, s28 Bold c00FFFF
+Gui, 2: Add, Text, x170 y405 w205 h40 +Center vDayText, %DayANS%
+Gui, 2: Font, s28 Bold cFFFFFF
+Gui, 2: Add, Text, x375 y405 w205 h40 +Center vWeekText, %WeekANS%
+
+; --- 2 РЯД: ПОДПИСИ (Уменьшили ширину w, чтобы не перекрывали центр) ---
 Gui, 2: Font, s9 Bold c7289da
-Gui, 2: Add, Text, x610 y435 w275 h20, АВТО-КОМАНДЫ ПРИ ВХОДЕ
-Gui, 2: Font, s9 Norm cFFFFFF
-Gui, 2: Add, Text, x610 y465 w100 h20, Клавиша:
-Gui, 2: Add, Hotkey, x710 y462 w175 h24 vHot11, %KEY11%
-Gui, 2: Add, CheckBox, x610 y495 w80 h20 vRadio8 gSaveCheck Checked%Radio8%, /gm
-Gui, 2: Add, CheckBox, x700 y495 w80 h20 vRadio9 gSaveCheck Checked%Radio9%, /esp 4
-Gui, 2: Add, CheckBox, x610 y520 w90 h20 vRadio10 gSaveCheck Checked%Radio10%, /leader 5
-Gui, 2: Add, CheckBox, x710 y520 w90 h20 vRadio11 gSaveCheck Checked%Radio11%, /hide
+Gui, 2: Add, Text, x170 y455 w100 +Center, ДЕНЬ
+Gui, 2: Add, Text, x480 y455 w100 +Center, НЕДЕЛЯ
 
-GuiControl, 2: ChooseString, ScreenRes, %SavedRes%
+; --- 3 РЯД: КНОПКИ (Добавляем в самом конце перед Show!) ---
+; Кнопка ПЛЮС
+Gui, 2: Add, Progress, x240 y485 w50 h40 Background7289da c7289da, 100
+Gui, 2: Font, s20 Bold cFFFFFF
+Gui, 2: Add, Text, x240 y485 w50 h40 +Center +0x200 +BackgroundTrans gAddRep +0x100, +
+
+; Кнопка МИНУС
+Gui, 2: Add, Progress, x295 y485 w50 h40 Background2f3136 c2f3136, 100
+Gui, 2: Font, s20 Bold cFFFFFF
+Gui, 2: Add, Text, x295 y485 w50 h40 +Center +0x200 +BackgroundTrans gSubRep +0x100, -
+
+; Кнопка СБРОС
+Gui, 2: Font, s9 Bold c1a1a1a
+Gui, 2: Add, Button, x350 y485 w160 h40 gResetStats, СБРОС ДНЯ
+
+; ТЕПЕРЬ ПОКАЗЫВАЕМ ОКНО
 Gui, 2: Show, w900 h620, Region Helper
+
+; --- 4 РЯД: НАСТРОЙКИ (Спустили на y540) ---
+Gui, 2: Font, s9 Norm cFFFFFF
+Gui, 2: Add, CheckBox, x240 y540 w90 h26 vShowOverlay gToggleOverlay Checked%ShowOverlay%, Оверлей
+Gui, 2: Add, Button, x335 y538 w175 h28 gOpenOvSettings, Настроить позицию
+
+; --- НИЖНИЙ БЛОК: АВТО-ВХОД (Синхронизирован по высоте) ---
+Gui, 2: Font, s10 Bold c7289da
+Gui, 2: Add, Text, x610 y375 w275 h25, ⚙️ АВТО-ВХОД
+Gui, 2: Add, Progress, x610 y400 w275 h1 Background333333 c333333, 100
+Gui, 2: Font, s9 Norm cFFFFFF
+Gui, 2: Add, Text, x610 y412 w60 h20, Клавиша:
+Gui, 2: Add, Hotkey, x675 y410 w210 h24 vHot11, %KEY11%
+Gui, 2: Add, CheckBox, x610 y445 w85 h20 vRadio8 gSaveCheck Checked%Radio8%, /gm
+Gui, 2: Add, CheckBox, x700 y445 w85 h20 vRadio9 gSaveCheck Checked%Radio9%, /esp 4
+Gui, 2: Add, CheckBox, x610 y470 w85 h20 vRadio10 gSaveCheck Checked%Radio10%, /leader 5
+Gui, 2: Add, CheckBox, x700 y470 w85 h20 vRadio11 gSaveCheck Checked%Radio11%, /hide
+Gui, 2: Show, w900 h620, Region Helper
+Gosub, CreateOverlay
 Return
+
 WinSet_Click_Through(I, T="254") {
 IfWinExist, % "ahk_id " I
 {
@@ -247,22 +268,12 @@ Gui, Show, NoActivate, Hide x0 y0 w0 h0, Overlay
 WinSet_Click_Through(ID, "On")
 GuiControl,, Un-Clickable
 CustomColor := "#00FF00"
-Gui, +LastFound +AlwaysOnTop -Caption +ToolWindow
-Gui, Color, cRed
-Gui, Font,, Intro
-Gui, Font, s10
-Gui, Font, q1
-Gui, Font, w400
-Gui, Add, Text, vMyText cWhite, XXX, YYYY
-Gui, Add, Text, vMyTotalR cWhite, XXXXXX, YYYYYY
-Gui, Color, 1c2126
-WinSet, TransColor, AAAAAA 155
-GoSub, UpdateCounter1
-Gui, Show, x%qX% y%qY% w100 h63, Overlay
 return
 
 UpdateRes:
-Gui, 2: Submit, NoHide ; Считывает выбранное разрешение в переменную ScreenRes
+    Gui, 2: Submit, NoHide
+    IniWrite, %ScreenRes%, Settings.ini, Settings, SelectedRes
+    TrayTip, Настройки, Разрешение %ScreenRes% применено, 1
 return
 
 SaveData:
@@ -316,6 +327,12 @@ Gui, 6: Submit, NoHide
 IniWrite, %zgadis%, Settings.ini, Discord, zgadis
 IniWrite, %zgatag%, Settings.ini, Discord, zgatag
 Reload
+return
+
+SaveGender:
+    Gui, 2: Submit, NoHide
+    IniWrite, %Radio3%, Settings.ini, Settings, Male
+    IniWrite, %Radio4%, Settings.ini, Settings, Female
 return
 
 ShortCommands:
@@ -406,57 +423,142 @@ return
 CloseShort:
 Gui, 8: Hide
 return
-; --- ОБНОВЛЕННАЯ ЛОГИКА СЧЕТЧИКОВ ---
-
-UpdateCounter:
-DayANS += 1
-WeekANS += 1
-Gosub, SaveAndRefresh
+OpenOvSettings:
+Gui, 11: Destroy
+Gui, 11: +AlwaysOnTop -MaximizeBox +Owner2
+Gui, 11: Color, 1e2124, 2f3136
+Gui, 11: Font, s10 Bold c7289da, Segoe UI
+Gui, 11: Add, Text, x10 y10 w180 h25 +Center, ПОЗИЦИЯ ОВЕРЛЕЯ
+Gui, 11: Font, s9 Norm cFFFFFF
+Gui, 11: Add, Text, x20 y45, Координата X:
+Gui, 11: Add, Edit, x110 y42 w70 h24 vovX gUpdatePos, %ovX%
+Gui, 11: Add, Text, x20 y75, Координата Y:
+Gui, 11: Add, Edit, x110 y72 w70 h24 vovY gUpdatePos, %ovY%
+Gui, 11: Add, Button, x10 y110 w180 h30 g11GuiClose, ЗАКРЫТЬ
+Gui, 11: Show, w200 h150, Настройка X/Y
 return
 
-UpdateCounter1:
-; Считываем данные и дату последней активности
-IniRead, DayANS, Settings.ini, ANS, DayANS, 0
-IniRead, WeekANS, Settings.ini, ANS, WeekANS, 0
-IniRead, LastDate, Settings.ini, ANS, LastDate, 0
-IniRead, LastWeek, Settings.ini, ANS, LastWeek, 0
+11GuiClose:
+Gui, 11: Destroy
+return
 
-; Проверка на новый день (сброс DayANS)
-if (LastDate != A_DDMM) {
+; === 4. ЛОГИКА ОВЕРЛЕЯ (GUI 10) ===
+CreateOverlay:
+Gui, 10: Destroy
+if (ShowOverlay = 0)
+    return
+
+; --- НАСТРОЙКИ ОКНА (Стиль как на скриншоте) ---
+Gui, 10: +AlwaysOnTop -Caption +ToolWindow +LastFound
+Gui, 10: Color, 1A1A1A ; Темный графитовый фон
+
+; Делаем окно полупрозрачным (как на скрине)
+WinSet, Transparent, 230 
+
+; Рисуем скругленные углы (ширина 160, высота 35, скругление 10)
+WinSet, Region, 0-0 w160 h35 R10-10 
+
+; Блок ДЕНЬ
+Gui, 10: Font, s10 c999999, Segoe UI ; Серый цвет для подписи
+Gui, 10: Add, Text, x12 y8, День:
+Gui, 10: Font, s11 Bold cFFFFFF, Segoe UI ; Белый жирный для цифры
+Gui, 10: Add, Text, x52 y7 vOvDay, %DayANS%
+
+; Блок НЕДЕЛЯ
+Gui, 10: Font, s10 c999999, Segoe UI
+Gui, 10: Add, Text, x85 y8, Неделя:
+Gui, 10: Font, s11 Bold cFFFFFF, Segoe UI
+Gui, 10: Add, Text, x135 y7 vOvWeek, %WeekANS%
+
+; Показываем оверлей (без возможности кликнуть по нему, чтобы не мешал в игре)
+Gui, 10: Show, x%ovX% y%ovY% NoActivate
+WinSet, ExStyle, +0x20 ; Делает окно "прозрачным" для кликов мышки
+return
+
+; === 5. ОБРАБОТЧИКИ СОБЫТИЙ ===
+
+UpdatePos:
+Gui, 11: Submit, NoHide
+if (ovX = "" || ovX < 0)
+    currentX := 0
+else
+    currentX := ovX
+if (ovY = "" || ovY < 0)
+    currentY := 0
+else
+    currentY := ovY
+IniWrite, %currentX%, Settings.ini, Counter, ovX
+IniWrite, %currentY%, Settings.ini, Counter, ovY
+if (ShowOverlay)
+    Gui, 10: Show, x%currentX% y%currentY% NoActivate
+return
+
+ToggleOverlay:
+Gui, 2: Submit, NoHide
+IniWrite, %ShowOverlay%, Settings.ini, Counter, ShowOverlay
+Gosub, CreateOverlay
+return
+
+AddRep:
+    SoundBeep, 750, 100
+    DayANS += 1
+    WeekANS += 1
+    GuiControl, 2:, DayText, %DayANS%
+    GuiControl, 2:, WeekText, %WeekANS%
+    ; Обновляем оверлей (если переменные там vOvDay / vOvWeek)
+    GuiControl, 10:, OvDay, %DayANS%
+    GuiControl, 10:, OvWeek, %WeekANS%
+    IniWrite, %DayANS%, Settings.ini, Counter, DayANS
+    IniWrite, %WeekANS%, Settings.ini, Counter, WeekANS
+return
+
+SubRep:
+    if (DayANS > 0) {
+        SoundBeep, 500, 100
+        DayANS -= 1
+        WeekANS -= 1
+        GuiControl, 2:, DayText, %DayANS%
+        GuiControl, 2:, WeekText, %WeekANS%
+        IniWrite, %DayANS%, Settings.ini, Counter, DayANS
+        IniWrite, %WeekANS%, Settings.ini, Counter, WeekANS
+    }
+return
+
+UpdateUI:
+    GuiControl, 2:, DayText, %DayANS%
+    GuiControl, 2:, WeekText, %WeekANS%
+    ; Обновляем оверлей, если он есть
+    GuiControl, 10:, OvDay, %DayANS%
+    GuiControl, 10:, OvWeek, %WeekANS%
+    ; Сохраняем результат
+    IniWrite, %DayANS%, Settings.ini, Counter, DayANS
+    IniWrite, %WeekANS%, Settings.ini, Counter, WeekANS
+return
+
+ResetStats:
+MsgBox, 36, Сброс, Сбросить дневную статистику?
+IfMsgBox Yes
+{
     DayANS := 0
-    IniWrite, %A_DDMM%, Settings.ini, ANS, LastDate
+    Gosub, UpdateUI
 }
-
-; Проверка на новую неделю (сброс WeekANS)
-if (LastWeek != A_YWeek) {
-    WeekANS := 0
-    IniWrite, %A_YWeek%, Settings.ini, ANS, LastWeek
-}
-
-Gosub, RefreshUI ; Просто обновляем текст в меню
 return
 
-SaveAndRefresh:
-; Сохраняем текущие значения
-IniWrite, %DayANS%, Settings.ini, ANS, DayANS
-IniWrite, %WeekANS%, Settings.ini, ANS, WeekANS
-IniWrite, %A_DDMM%, Settings.ini, ANS, LastDate
-IniWrite, %A_YWeek%, Settings.ini, ANS, LastWeek
-
-RefreshUI:
-; Обновляем визуальную часть (окно №2)
-; Добавил небольшое украшение текста
-GuiControl, 2:, MyText, День: %DayANS%
-GuiControl, 2:, MyTotalR, Неделя: %WeekANS%
+; Метки для кнопок навигации
+Сокращения:
+    if (A_ThisLabel = "Сокращения")
+        Gosub, ShortCommands
 return
 
-Reports:
-SendInput, {F8}
+SaveData11:
+Gui, 11: Submit, NoHide
+IniWrite, %ovX%, Settings.ini, Counter, ovX
+IniWrite, %ovY%, Settings.ini, Counter, ovY
+Reload
 return
 
-;GuiClose: ; Не работает :\ 
-;Exitapp 
-;Return 
+2GuiClose:
+ExitApp
 
 ;; Памятка
 memo:
@@ -2097,24 +2199,6 @@ return
 AnsNick:
     PastePun("/jail", "720 Смените Имя_Фамилия согласно п.2.6 общих правил")
 return
-ResetStats:
-MsgBox, 36, Подтверждение, Вы действительно хотите обнулить всю статистику (День и Неделя)?
-IfMsgBox Yes
-{
-    DayANS := 0
-    WeekANS := 0
-    
-    ; Сохраняем нули в файл
-    IniWrite, 0, Settings.ini, ANS, DayANS
-    IniWrite, 0, Settings.ini, ANS, WeekANS
-    
-    ; Обновляем текст в окне мгновенно
-    GuiControl, 2:, MyText, День: 0
-    GuiControl, 2:, MyTotalR, Неделя: 0
-    
-    TrayTip, Статистика, Данные успешно обнулены, 2
-}
-return
 
 SaveCheck:
 Gui, 2: Submit, NoHide ; Считываем текущие состояния галочек в переменные
@@ -2229,8 +2313,10 @@ PunishPath := A_WorkingDir "\Punishment.txt"
 Run, edit "%PunishPath%"
 return
 
-2GuiClose:
-    ExitApp
+UpdateCounter:
+    Gosub, AddRep
+return
+
 return
 ^F9::reload
 ^F10::Exitapp
